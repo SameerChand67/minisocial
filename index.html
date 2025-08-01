@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniSocial - Share Your Thoughts</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#2196f3">
+  <style>
+    <link rel="stylesheet" href="style.css">
+
+    :root {
+      --bg: #fff;
+      --text: #000;
+      --card: #f9f9f9;
+    }
+    .dark {
+      --bg: #121212;
+      --text: #f4f4f4;
+      --card: #1f1f1f;
+    }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: #2196f3;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+    }
+    #login, #feed, #post-form {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: var(--card);
+      padding: 1rem;
+      border-radius: 10px;
+    }
+    input, button, textarea {
+      width: 100%;
+      margin: 0.5rem 0;
+      padding: 0.6rem;
+      font-size: 1rem;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background: #2196f3;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    .post {
+      background: var(--bg);
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border-radius: 8px;
+      box-shadow: 0 0 4px rgba(0,0,0,0.1);
+    }
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+    .actions {
+      display: flex;
+      gap: 1rem;
+      margin-top: 0.5rem;
+    }
+    .toggle-mode {
+      position: fixed;
+      bottom: 1rem;
+      right: 1rem;
+      padding: 0.5rem 1rem;
+      background: #2196f3;
+      color: white;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+    }
+    img.uploaded-media, video.uploaded-media {
+      max-width: 100%;
+      border-radius: 8px;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MiniSocial</h1>
+    <p>Share your thoughts with the world</p>
+  </header>
+
+  <div id="login">
+    <h3>Login / Register</h3>
+    <input type="text" id="emailOrPhone" placeholder="Email or Phone Number" />
+    <input type="password" id="password" placeholder="Password" />
+    <label><input type="checkbox" id="rememberMe"> Remember me</label>
+    <button onclick="loginUser()">Login</button>
+  </div>
+
+  <div id="post-form" style="display:none;">
+    <h3>Welcome <span id="userId"></span></h3>
+    <textarea id="newPost" placeholder="What's on your mind?"></textarea>
+    <input type="file" id="mediaUpload" accept="image/*,video/*" multiple>
+    <button onclick="postThought()">Post</button>
+  </div>
+
+  <div id="feed"></div>
+
+  <button class="toggle-mode" onclick="toggleDark()">🌓 Toggle Mode</button>
+
+  <script>
+    const defaultAvatar = 'https://i.pravatar.cc/100?img=';
+    const feed = document.getElementById('feed');
+    const savedUser = localStorage.getItem('user');
+    let posts = JSON.parse(localStorage.getItem('posts') || '[]');
+
+    if(savedUser){
+      document.getElementById('login').style.display = 'none';
+      document.getElementById('post-form').style.display = 'block';
+      document.getElementById('userId').textContent = savedUser;
+    }
+
+    function loginUser(){
+      const id = document.getElementById('emailOrPhone').value.trim();
+      const pass = document.getElementById('password').value;
+      const remember = document.getElementById('rememberMe').checked;
+      if(id && pass){
+        if(remember){
+          localStorage.setItem('user', id);
+        }
+        document.getElementById('login').style.display = 'none';
+        document.getElementById('post-form').style.display = 'block';
+        document.getElementById('userId').textContent = id;
+      } else {
+        alert('Please enter valid credentials');
+      }
+    }
+
+    function postThought(){
+      const content = document.getElementById('newPost').value;
+      const mediaInput = document.getElementById('mediaUpload');
+      const files = Array.from(mediaInput.files);
+      const user = localStorage.getItem('user');
+
+      const newPost = {
+        user,
+        content,
+        avatar: defaultAvatar + Math.floor(Math.random() * 70),
+        likes: 0,
+        mediaList: []
+      };
+
+      if(files.length > 0){
+        let filesProcessed = 0;
+        files.forEach(file => {
+          const reader = new FileReader();
+          reader.onloadend = function(){
+            newPost.mediaList.push({ url: reader.result, type: file.type });
+            filesProcessed++;
+            if(filesProcessed === files.length){
+              savePost(newPost);
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      } else {
+        savePost(newPost);
+      }
+    }
+
+    function savePost(post){
+      posts.unshift(post);
+      localStorage.setItem('posts', JSON.stringify(posts));
+      document.getElementById('newPost').value = '';
+      document.getElementById('mediaUpload').value = '';
+      displayFeed();
+      window.dispatchEvent(new Event('storage'));
+    }
+
+    function displayFeed(){
+      posts = JSON.parse(localStorage.getItem('posts') || '[]');
+      feed.innerHTML = '';
+      posts.forEach((post, index) => {
+        const div = document.createElement('div');
+        div.className = 'post';
+
+        let mediaHTML = '';
+        if (post.mediaList && post.mediaList.length > 0) {
+          mediaHTML = post.mediaList.map(media => {
+            if (media.type.startsWith('image')) {
+              return `<img class="uploaded-media" src="${media.url}" alt="Uploaded">`;
+            } else if (media.type.startsWith('video')) {
+              return `<video class="uploaded-media" controls><source src="${media.url}" type="${media.type}"></video>`;
+            } else {
+              return '';
+            }
+          }).join('');
+        }
+
+        div.innerHTML = `
+          <div><img class="avatar" src="${post.avatar}" alt="avatar"><strong>${post.user}</strong></div>
+          <p>${post.content}</p>
+          ${mediaHTML}
+          <div class="actions">
+            <button onclick="likePost(${index})">👍 ${post.likes}</button>
+            <button onclick="commentPost(${index})">💬 Comment</button>
+            <button onclick="sharePost(${index})">🔗 Share</button>
+            <button onclick="deletePost(${index})">🗑️ Delete</button>
+          </div>
+        `;
+        feed.appendChild(div);
+      });
+    }
+
+    function likePost(index){
+      posts[index].likes++;
+      localStorage.setItem('posts', JSON.stringify(posts));
+      displayFeed();
+    }
+
+    function deletePost(index){
+      if(confirm('Delete this post?')){
+        posts.splice(index, 1);
+        localStorage.setItem('posts', JSON.stringify(posts));
+        displayFeed();
+      }
+    }
+
+    function commentPost(index){
+      const comment = prompt('Enter your comment:');
+      if(comment){
+        alert('Commented: ' + comment);
+      }
+    }
+
+    function sharePost(index){
+      const post = posts[index];
+      const shareText = `${post.user} says: ${post.content}`;
+      if(navigator.share){
+        navigator.share({ title: 'MiniSocial', text: shareText })
+          .catch(console.error);
+      } else {
+        navigator.clipboard.writeText(shareText);
+        alert('Post copied to clipboard!');
+      }
+    }
+
+    function toggleDark(){
+      document.body.classList.toggle('dark');
+    }
+
+    window.addEventListener('storage', displayFeed);
+
+    displayFeed();
+
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('sw.js');
+    }
+  </script>
+</body>
+</html>
